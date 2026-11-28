@@ -21,7 +21,8 @@ const CONFIG = {
 const SHEETS = {
   settings: { name: 'Settings', header: ['key', 'value'] },
   payments: { name: 'Payments', header: ['id', 'month', 'amount', 'kind', 'other', 'date', 'note', 'slipId', 'slipType', 'createdAt', 'emailedAt', 'emailedTo'] },
-  archive:  { name: 'Archive',  header: ['id', 'resetAt', 'json'] }
+  archive:  { name: 'Archive',  header: ['id', 'resetAt', 'json'] },
+  log:      { name: 'Log',      header: ['time', 'action', 'actor', 'reason', 'detail'] }
 };
 
 /* ================= Web API ================= */
@@ -50,10 +51,11 @@ function route_(req) {
   switch (req.action) {
     case 'ping': return {};
     case 'state': return { settings: getSettings_(), payments: listPayments_(), archive: listArchive_() };
-    case 'setSettings': setSettings_(req.settings || {}); return {};
+    case 'setSettings': setSettings_(req.settings || {}, req.audit || null); return {};
     case 'addPayment': return { id: addPayment_(req.rec || {}, req.id) };
     case 'updatePayment': updatePayment_(req.id, req.patch || {}); return {};
-    case 'deletePayment': deletePayment_(req.id); return {};
+    case 'deletePayment': deletePayment_(req.id, req.audit || null); return {};
+    case 'reset': reset_(req); return {};
     case 'uploadSlip': return uploadSlip_(req);
     case 'getSlip': return getSlip_(req.id);
     case 'addArchive': addArchive_(req.id, req.data); return {};
@@ -109,7 +111,21 @@ function getSettings_() {
   return out;
 }
 
-function setSettings_(s) {
+function setSettings_(s, audit, opts) {
+  opts = opts || {};
+  const old = getSettings_();
+  // สัญญาที่ล็อกล่าสุด: หลังบ้านเก็บเอง (หน้าเว็บไม่ได้ส่งมา)
+  if (old.lockedContract && s.lockedContract === undefined) s.lockedContract = old.lockedContract;
+  if (!opts.skipAudit && s.contractLocked === true && s.contract) {
+    if (s.lockedContract && contractDiff_(s.lockedContract, s.contract).length) {
+      mailContractChange_(s.lockedContract, s.contract, audit, s, false);
+    }
+    s.lockedContract = s.contract;
+  }
+  writeSettings_(s);
+}
+
+function writeSettings_(s) {
   const sh = sheet_('settings');
   const keys = Object.keys(s).sort();
   sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 2).clearContent();
@@ -166,10 +182,133 @@ function updatePayment_(id, patch) {
   sheet_('payments').getRange(r._row, 1, 1, row.length).setValues([row]);
 }
 
-function deletePayment_(id) {
+function deletePayment_(id, audit) {
   const r = findPay_(id);
-  if (r) sheet_('payments').deleteRow(r._row);   // ไม่ลบไฟล์สลิปใน Drive
+  if (!r) return;
+  const rec = payObj_(r);
+  sheet_('payments').deleteRow(r._row);   // ไม่ลบไฟล์สลิปใน Drive
+  audit = audit || {};
+  log_('delete', audit, { payment: rec, after: audit.after || null });
+  const s = getSettings_();
+  const rows = [
+    ['เดือน', thMonth_(rec.month) + (audit.installmentNo ? ' (งวดที่ ' + audit.installmentNo + ')' : '')],
+    ['ประเภท', kindTh_(rec)],
+    ['ยอด', '<b>' + fmt_(rec.amount) + ' บาท</b>'],
+    ['วันที่โอน', rec.date ? thDate_(rec.date) : '–'],
+    ['บันทึกไว้เมื่อ', rec.createdAt ? thDateTime_(new Date(rec.createdAt)) : '–']
+  ];
+  if (rec.note) rows.push(['หมายเหตุ', esc_(rec.note)]);
+  const sections = [{ title: 'รายการที่ถูกลบ', rows }];
+  if (Array.isArray(audit.after) && audit.after.length) sections.push({ title: 'หลังลบ', rows: audit.after.map(x => [esc_(x[0]), esc_(x[1])]) });
+  const att = [];
+  if (rec.slipId) { try { const b = DriveApp.getFileById(rec.slipId).getBlob(); att.push(b); } catch (e) {} }
+  sendAudit_(s, '[แจ้งเตือน] มีการลบรายการผ่อนบ้าน · ' + thMonthShort_(rec.month) + ' · ' + fmt_(rec.amount) + ' บาท',
+    'มีการลบรายการจ่าย 1 รายการ', '#fbe3e0', '#9c2f24', audit, sections,
+    (rec.slipId ? 'แนบสลิปของรายการที่ถูกลบ (ไฟล์ยังอยู่ใน Google Drive) · ' : '') + 'ข้อมูลเดิมเก็บไว้ในแท็บ Log ของชีต', att);
 }
+
+/* รีเซ็ตเริ่มผ่อนใหม่: เก็บสำเนา → ล้างรายการ → บันทึกค่าใหม่ → แจ้งเตือน */
+function reset_(req) {
+  const snap = req.snapshot || {};
+  const id = 'r' + (snap.resetAt || Date.now());
+  addArchive_(id, snap);
+  const sh = sheet_('payments');
+  if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+  const s = req.settings || {};
+  s.lockedContract = null;
+  writeSettings_(s);
+  const audit = req.audit || {};
+  log_('reset', audit, { archiveId: id, payments: (snap.payments || []).length, summary: req.summary || null });
+  const rows = (req.summary || []).map(x => [esc_(x[0]), esc_(x[1])]);
+  sendAudit_(getSettings_().emails ? getSettings_() : s, '[แจ้งเตือน] มีการรีเซ็ตเริ่มผ่อนบ้านใหม่',
+    'ข้อมูลสัญญาและบันทึกการจ่ายทั้งหมดถูกล้าง เพื่อเริ่มผ่อนใหม่', '#fdf0dc', '#7a4510', audit,
+    rows.length ? [{ title: 'ข้อมูลก่อนรีเซ็ต', rows }] : [],
+    'รายการเดิมดูได้ที่ "ประวัติก่อนรีเซ็ต" ในหน้าเว็บ และในแท็บ Archive / Log ของชีต · สลิปทั้งหมดยังอยู่ใน Google Drive', []);
+}
+
+/* ================= Log + อีเมลแจ้งเตือนการเปลี่ยนแปลง ================= */
+function log_(action, audit, detail) {
+  audit = audit || {};
+  sheet_('log').appendRow([new Date(), action, String(audit.actor || ''), String(audit.reason || ''), JSON.stringify(detail || {})]);
+}
+
+const CONTRACT_LABELS_ = {
+  cLoan: 'ยอดกู้ (บาท)', cYears: 'ระยะเวลา (ปี)', cStart: 'งวดแรกเดือน', cRPromo: 'ดอกเบี้ยช่วงโปรฯ (%)',
+  cPromoYears: 'จำนวนปีโปรฯ', cRAfter: 'ดอกเบี้ยหลังหมดโปรฯ (%)', cBankPay: 'ค่างวดช่วงโปรฯ', cBankPay2: 'ค่างวดหลังหมดโปรฯ',
+  cAfterPrepay: 'เมื่อมีการโปะ', rateSteps: 'การปรับดอกเบี้ย', topups: 'กู้เพิ่ม'
+};
+function contractVal_(k, v) {
+  if (k === 'cAfterPrepay') return v === 'pay' ? 'ลดค่างวด' : 'ผ่อนหมดเร็วขึ้น';
+  if (k === 'cStart') return v ? thMonth_(v) : '–';
+  if (k === 'rateSteps') {
+    const a = (v || []).filter(x => x && x.after !== '' && x.rate !== '').map(x => 'หลังปีที่ ' + x.after + ' = ' + x.rate + '%');
+    return a.length ? a.join(', ') : '–';
+  }
+  if (k === 'topups') {
+    const a = (v || []).filter(x => x && x.month && x.amount).map(x => thMonthShort_(x.month) + ' ' + x.amount + ' บาท' + (x.rate ? ' ' + x.rate + '%' : '') + (x.pay ? ' ค่างวด ' + x.pay : ''));
+    return a.length ? a.join(', ') : '–';
+  }
+  return (v === undefined || v === null || v === '') ? '–' : String(v);
+}
+function contractDiff_(a, b) {
+  const out = [];
+  Object.keys(CONTRACT_LABELS_).forEach(k => {
+    const x = contractVal_(k, (a || {})[k]), y = contractVal_(k, (b || {})[k]);
+    if (x !== y) out.push([CONTRACT_LABELS_[k], x, y]);
+  });
+  return out;
+}
+function mailContractChange_(before, after, audit, s, stillUnlocked) {
+  const diff = contractDiff_(before, after);
+  audit = audit || {};
+  log_(stillUnlocked ? 'contract-unlocked' : 'contract', audit, { before, after, impact: audit.impact || null });
+  const sections = [{ title: 'สิ่งที่เปลี่ยน', head: ['รายการ', 'เดิม', 'ใหม่'], rows3: diff.map(d => [esc_(d[0]), esc_(d[1]), esc_(d[2])]) }];
+  if (Array.isArray(audit.impact) && audit.impact.length) sections.push({ title: 'ผลกระทบ', rows: audit.impact.map(x => [esc_(x[0]), esc_(x[1])]) });
+  sendAudit_(s, stillUnlocked ? '[แจ้งเตือน] สัญญาผ่อนบ้านถูกแก้ไขและยังไม่ได้ล็อก' : '[แจ้งเตือน] มีการแก้ไขข้อมูลตามสัญญาผ่อนบ้าน',
+    stillUnlocked ? 'ข้อมูลตามสัญญาถูกปลดล็อกค้างไว้ และมีการแก้ไข ' + diff.length + ' จุด' : 'ข้อมูลตามสัญญาถูกแก้ไข ' + diff.length + ' จุด',
+    '#e6eef8', '#1d4f86', audit, sections, 'ข้อมูลเดิมเก็บไว้ในแท็บ Log ของชีต', []);
+}
+function sendAudit_(s, subject, banner, bg, fg, audit, sections, footNote, attachments) {
+  const emails = ((s && s.emails) || []).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (!emails.length) return;
+  audit = audit || {};
+  const td = 'padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top;text-align:left';
+  const table2 = rows => '<table style="border-collapse:collapse;width:100%">' + rows.map(r => '<tr><td style="' + td + ';color:#6b7478;width:40%">' + r[0] + '</td><td style="' + td + '">' + r[1] + '</td></tr>').join('') + '</table>';
+  let html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2a2e;max-width:560px">' +
+    '<div style="padding:10px 12px;border-radius:8px;font-weight:bold;margin:4px 0 12px;background:' + bg + ';color:' + fg + '">' + esc_(banner) + '</div>' +
+    table2([['เวลา', thDateTime_(new Date())], ['ทำรายการโดย', esc_(audit.actor || 'ไม่ระบุ')], ['เหตุผล', esc_(audit.reason || 'ไม่ระบุ')]]);
+  let text = banner + '\nเวลา: ' + thDateTime_(new Date()) + '\nทำรายการโดย: ' + (audit.actor || 'ไม่ระบุ') + '\nเหตุผล: ' + (audit.reason || 'ไม่ระบุ');
+  sections.forEach(sec => {
+    html += '<p style="margin:16px 0 6px;font-weight:bold">' + esc_(sec.title) + '</p>';
+    text += '\n\n' + sec.title + ':';
+    if (sec.rows3) {
+      html += '<table style="border-collapse:collapse;width:100%"><tr>' + sec.head.map(h => '<td style="' + td + ';color:#6b7478;font-size:13px">' + h + '</td>').join('') + '</tr>' +
+        sec.rows3.map(r => '<tr><td style="' + td + '">' + r[0] + '</td><td style="' + td + ';color:#9c2f24;text-decoration:line-through">' + r[1] + '</td><td style="' + td + ';color:#17594a;font-weight:bold">' + r[2] + '</td></tr>').join('') + '</table>';
+      text += sec.rows3.map(r => '\n- ' + strip_(r[0]) + ': ' + strip_(r[1]) + ' → ' + strip_(r[2])).join('');
+    } else {
+      html += table2(sec.rows);
+      text += sec.rows.map(r => '\n- ' + strip_(r[0]) + ': ' + strip_(r[1])).join('');
+    }
+  });
+  const foot = (footNote ? footNote + ' · ' : '') + 'ถ้าไม่ได้เป็นคนทำรายการนี้ ให้ติดต่อผู้ดูแลทันที';
+  html += '<p style="font-size:12px;color:#888;margin-top:14px;line-height:1.5">' + esc_(foot) + '<br>ดูข้อมูลล่าสุด: ' + CONFIG.SITE_URL + '</p></div>';
+  text += '\n\n' + foot + '\nดูข้อมูลล่าสุด: ' + CONFIG.SITE_URL;
+  const opts = { htmlBody: html, name: 'โปรแกรมผ่อนบ้าน' };
+  if (attachments && attachments.length) opts.attachments = attachments;
+  MailApp.sendEmail(emails.join(','), subject, text, opts);
+}
+
+/* ---- ตัวช่วยจัดรูปแบบ ---- */
+const TH_M_ = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const TH_MS_ = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function thMonth_(ym) { const p = String(ym || '').split('-').map(Number); return p.length < 2 || !p[1] ? String(ym || '–') : TH_M_[p[1] - 1] + ' ' + (p[0] + 543); }
+function thMonthShort_(ym) { const p = String(ym || '').split('-').map(Number); return p.length < 2 || !p[1] ? String(ym || '–') : TH_MS_[p[1] - 1] + ' ' + String(p[0] + 543).slice(-2); }
+function thDate_(d) { const p = String(d).split('-').map(Number); return p.length < 3 ? String(d) : p[2] + ' ' + TH_MS_[p[1] - 1] + ' ' + String(p[0] + 543).slice(-2); }
+function thDateTime_(dt) { const d = Utilities.formatDate(dt, CONFIG.TIMEZONE, 'yyyy-MM-dd'), t = Utilities.formatDate(dt, CONFIG.TIMEZONE, 'HH:mm'); return thDate_(d) + ' ' + t + ' น.'; }
+function fmt_(n) { return Math.round(Number(n) || 0).toLocaleString('th-TH'); }
+function esc_(v) { return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function strip_(v) { return String(v).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); }
+function kindTh_(r) { return r.kind === 'prepay' ? 'โปะ' : r.kind === 'fee' ? (r.other ? 'ค่าปรับอื่น' : 'ดอกเบี้ยผิดนัด') : 'ค่างวด'; }
 
 /* ---- Archive (ประวัติก่อนรีเซ็ต) ---- */
 function listArchive_() {
@@ -228,6 +367,16 @@ function installDailyTrigger() {
 
 function dailyReminder() {
   const s = getSettings_();
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (s.contractLocked === false && s.lockedContract && s.contract && contractDiff_(s.lockedContract, s.contract).length) {
+      const key = JSON.stringify(s.contract);
+      if (props.getProperty('UNLOCK_NOTICE') !== key) {   // แจ้งครั้งเดียวต่อการแก้ไขชุดเดียวกัน
+        mailContractChange_(s.lockedContract, s.contract, { actor: 'ไม่ระบุ (ยังไม่ได้กดบันทึกและล็อก)', reason: '–' }, s, true);
+        props.setProperty('UNLOCK_NOTICE', key);
+      }
+    }
+  } catch (e) {}
   const emails = (s.emails || []).filter(String);
   if (!emails.length || !s.startMonth || !Array.isArray(s.plan) || !s.plan.length) return;
   const tz = CONFIG.TIMEZONE;
