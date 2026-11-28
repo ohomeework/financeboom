@@ -4,7 +4,8 @@
 
 - หน้าเว็บ: `index.html` (ขึ้น GitHub Pages)
 - หลังบ้าน: `apps-script/Code.gs` (Google Apps Script ในบัญชี Google ของคุณ)
-  - ข้อมูลเก็บใน Google Sheet: แท็บ `Settings`, `Payments`, `Archive` (สร้างให้อัตโนมัติ)
+  - ข้อมูลเก็บใน Google Sheet: แท็บ `Settings`, `Payments`, `Archive`, `Log` (สร้างให้อัตโนมัติ)
+  - ลบรายการ / รีเซ็ต / แก้ข้อมูลตามสัญญา: บันทึกลงแท็บ `Log` และส่งอีเมลแจ้งทุกคนในรายชื่อผู้รับ
   - สลิปเก็บในโฟลเดอร์ Google Drive
   - อีเมลส่งจาก Gmail ของบัญชีที่ติดตั้งสคริปต์
   - เตือนทุกเช้าด้วย trigger รายวัน
