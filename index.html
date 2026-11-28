@@ -135,6 +135,10 @@
   #conCard.locked input:disabled::placeholder{-webkit-text-fill-color:var(--muted);color:var(--muted);opacity:.7}
   .emrow{display:grid;grid-template-columns:1fr 36px;gap:8px;margin-top:8px;align-items:center}
   .emrow.bad .field{border-color:#c0392b}
+  #poBody table td{padding:7px 6px;white-space:normal}
+  #poBody .tot td{font-weight:700;font-size:1.05rem;border-top:2px solid var(--ink)}
+  #poBody .tot td:last-child{white-space:nowrap}
+  .ratestep{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:8px;align-items:center}
   .dueov{display:grid;grid-template-columns:1fr 110px 36px;gap:8px;margin-top:8px;align-items:center}
   #pAllocBox table{font-size:.85rem;margin-top:6px}
   #pAllocBox td{padding:5px 4px;white-space:normal}
@@ -174,10 +178,13 @@
           </div>
           <label for="cRAfter">ดอกเบี้ยหลังหมดโปรฯ</label>
           <div class="field"><input id="cRAfter" inputmode="decimal"><span>%</span></div>
+          <div id="rateSteps"></div>
+          <button class="add" id="addRateStep">+ เพิ่มการปรับดอกเบี้ย (หลังปีที่…)</button>
+          <div class="hint">ปรับได้หลายครั้ง เช่น หลังปีที่ 5 เป็น 6.5% หลังปีที่ 10 เป็น 7%</div>
           <label>ค่างวดจริงตามธนาคาร (เว้นว่าง = คำนวณให้)</label>
           <div class="row2">
             <div><div class="field"><input id="cBankPay" inputmode="numeric"><span>บาท</span></div><div class="hint" id="cBankPayLbl">ช่วงโปรฯ</div></div>
-            <div id="cBankPay2Wrap"><div class="field"><input id="cBankPay2" inputmode="numeric"><span>บาท</span></div><div class="hint">หลังหมดโปรฯ</div></div>
+            <div id="cBankPay2Wrap"><div class="field"><input id="cBankPay2" inputmode="numeric"><span>บาท</span></div><div class="hint">หลังหมดโปรฯ (เว้นว่างถ้ามีปรับดอกเบี้ยหลายครั้ง ระบบคำนวณใหม่ทุกครั้งที่ดอกเบี้ยเปลี่ยน)</div></div>
           </div>
           <div class="hint" id="cPayHint"></div>
 
@@ -194,6 +201,13 @@
           <div class="lockbar">
             <span class="st" id="lockState"></span>
             <button class="btn" id="lockBtn">บันทึกและล็อก</button>
+          </div>
+          <div id="cAuditWrap" hidden>
+            <div class="row2" style="margin-top:6px">
+              <div><label for="cName">ชื่อผู้ทำรายการ</label><div class="field"><input id="cName" autocomplete="name" placeholder="เช่น สมชาย (เจ้าหนี้)"></div></div>
+              <div><label for="cReason">เหตุผล</label><div class="field"><input id="cReason" maxlength="200" placeholder="เช่น บันทึกซ้ำ"></div></div>
+            </div>
+            <div class="hint">จะส่งอีเมลแจ้งทุกคนในรายชื่อผู้รับ และเก็บข้อมูลเดิมไว้ในแท็บ Log</div>
           </div>
           <div id="unlockWrap" hidden>
             <label for="unlockPw">ใส่รหัสผ่านเพื่อแก้ไขข้อมูลสัญญา</label>
@@ -241,6 +255,7 @@
         </div>
         <div class="warn" id="lateBox" style="margin-top:12px"></div>
         <button class="btn ghost" id="openClear" style="margin-top:10px;width:100%">💵 จ่ายยอดค้าง</button>
+        <button class="btn ghost" id="openPayoff" style="margin-top:8px;width:100%">🏁 ถ้าจะปิดบัญชีทั้งหมด ต้องจ่ายเท่าไร</button>
         <div class="proj" id="projBox"></div>
 
         <div class="chart">
@@ -274,6 +289,11 @@
         </div>
         <div id="resetWrap" hidden>
           <div class="hint" style="margin-top:8px">ล้างข้อมูลตามสัญญา กู้เพิ่ม วันครบกำหนดเฉพาะเดือน และบันทึกการจ่ายทั้งหมดให้เป็นศูนย์ <b>สลิปที่อัปโหลดไว้จะไม่ถูกลบ</b> รายการเดิมจะถูกเก็บใน "ประวัติก่อนรีเซ็ต" อีเมลผู้รับและวันครบกำหนดปกติยังอยู่เหมือนเดิม</div>
+          <div class="row2" style="margin-top:6px">
+              <div><label for="rName">ชื่อผู้ทำรายการ</label><div class="field"><input id="rName" autocomplete="name" placeholder="เช่น สมชาย (เจ้าหนี้)"></div></div>
+              <div><label for="rReason">เหตุผล</label><div class="field"><input id="rReason" maxlength="200" placeholder="เช่น บันทึกซ้ำ"></div></div>
+            </div>
+            <div class="hint">จะส่งอีเมลแจ้งทุกคนในรายชื่อผู้รับ และเก็บข้อมูลเดิมไว้ในแท็บ Log</div>
           <label for="resetPw">ใส่รหัสผ่านเพื่อรีเซ็ต</label>
           <div class="row2">
             <div class="field"><input id="resetPw" type="password" inputmode="numeric" autocomplete="off"></div>
@@ -452,6 +472,18 @@
   </div>
 </div>
 
+<div class="modal" id="payoffModal">
+  <div class="box">
+    <div class="row"><h2 style="margin:0">ปิดบัญชีทั้งหมด</h2><button class="iconbtn" data-close>ปิด</button></div>
+    <div class="row2">
+      <div><label for="poDate">วันที่จะปิดบัญชี</label><div class="field"><input id="poDate" type="date"></div></div>
+      <div><label for="poFee">ค่าธรรมเนียมไถ่ถอน</label><div class="field"><input id="poFee" inputmode="decimal" placeholder="0"><span>%</span></div></div>
+    </div>
+    <div class="hint">ค่าธรรมเนียมไถ่ถอนก่อนกำหนด คิดเป็น % ของเงินต้น บางธนาคารเก็บถ้าปิดภายใน 3 ปีแรก (มักไม่เกิน 3%) ดูในสัญญา ถ้าไม่มีให้เว้นว่าง</div>
+    <div id="poBody" style="margin-top:12px"></div>
+  </div>
+</div>
+
 <div class="modal" id="imgModal">
   <div class="box">
     <div class="row"><b id="imgTitle"></b><button class="iconbtn" data-close>ปิด</button></div>
@@ -465,6 +497,11 @@
     <div id="vBody"></div>
     <div class="hint" id="vMail" style="margin-top:10px"></div>
     <div id="vPwWrap" hidden>
+      <div class="row2" style="margin-top:6px">
+              <div><label for="vName">ชื่อผู้ทำรายการ</label><div class="field"><input id="vName" autocomplete="name" placeholder="เช่น สมชาย (เจ้าหนี้)"></div></div>
+              <div><label for="vReason">เหตุผล</label><div class="field"><input id="vReason" maxlength="200" placeholder="เช่น บันทึกซ้ำ"></div></div>
+            </div>
+            <div class="hint">จะส่งอีเมลแจ้งทุกคนในรายชื่อผู้รับ และเก็บข้อมูลเดิมไว้ในแท็บ Log</div>
       <label for="vPw">ใส่รหัสผ่านเพื่อลบ</label>
       <div class="field"><input id="vPw" type="password" inputmode="numeric" autocomplete="off"></div>
     </div>
@@ -491,6 +528,7 @@ window.__GH = true;
     return j;
   }
   window.fbApi = api;
+  window.fbReset = async payload => { await api('reset', payload); store.payments = []; store.archive.push(payload.snapshot); store.settings = payload.settings; fire(); };
   const store = {settings: null, payments: [], archive: [], subs: []};
   const fire = () => store.subs.forEach(f => { try { f(); } catch(e){} });
   const snapOf = (id, d) => ({id, exists: !!d, data: () => d, metadata: {fromCache: false, hasPendingWrites: false}});
@@ -501,7 +539,7 @@ window.__GH = true;
       id,
       async set(d){ const ex = store.payments.find(p => p.id === id); if(ex){ await api('updatePayment', {id, patch: d}); Object.assign(ex, d); } else { await api('addPayment', {rec: d, id}); store.payments.push(Object.assign({id}, d)); } fire(); },
       async update(patch){ await api('updatePayment', {id, patch}); const ex = store.payments.find(p => p.id === id); if(ex) Object.assign(ex, patch); fire(); },
-      async delete(){ await api('deletePayment', {id}); store.payments = store.payments.filter(p => p.id !== id); fire(); }
+      async delete(audit){ await api('deletePayment', {id, audit: audit || null}); store.payments = store.payments.filter(p => p.id !== id); fire(); }
     };
   }
   const payCol = {
@@ -517,7 +555,7 @@ window.__GH = true;
   const homeRef = {
     id: 'home',
     async get(){ return snapOf('home', store.settings && Object.keys(store.settings).length ? {settings: store.settings} : undefined); },
-    async set(d){ await api('setSettings', {settings: d.settings || {}}); store.settings = d.settings; },
+    async set(d){ const audit = window.__contractAudit || null; window.__contractAudit = null; await api('setSettings', {settings: d.settings || {}, audit}); store.settings = d.settings; },
     collection: n => n === 'payments' ? payCol : archCol
   };
   const empty = {async get(){ return snapOf('x'); }, collection: () => ({async get(){ return {docs: [], empty: true}; }, doc: () => ({async delete(){}})}), async delete(){}};
@@ -675,7 +713,7 @@ function readContract(){
   const N = Math.round(years*12), promoM = Math.min(Math.round(Math.max(num($('cPromoYears')), 0)*12), N);
   const start = $('cStart').value;
   if(!(loan > 0) || !YM.test(start)) return null;
-  return {loan, years, N, promoM, rP: num($('cRPromo')), rA: num($('cRAfter')), bankPay: num($('cBankPay')), bankPay2: num($('cBankPay2')), start, topups: getTopups(), afterPrepay: $('cAfterPrepay').value === 'pay' ? 'pay' : 'term'};
+  return {loan, years, N, promoM, rP: num($('cRPromo')), rA: num($('cRAfter')), bankPay: num($('cBankPay')), bankPay2: num($('cBankPay2')), start, topups: getTopups(), steps: getRateSteps(), afterPrepay: $('cAfterPrepay').value === 'pay' ? 'pay' : 'term'};
 }
 
 /* ---- กู้เพิ่ม ---- */
@@ -745,7 +783,20 @@ function planContract(c){
   }
   return {rows, totalI, months: rows.length, done: bal <= 0.005, maxBal, tops, Nend, topTotal};
 }
-const cRate = c => m => m <= c.promoM ? c.rP : c.rA;
+const cRate = c => m => { let r = m <= c.promoM ? c.rP : c.rA; for(const st of (c.steps || [])) if(m > st.after * 12) r = st.rate; return r; };
+function addRateStep(after = '', rate = ''){
+  const d = document.createElement('div'); d.className = 'ratestep';
+  d.innerHTML = '<div class="field"><span style="padding-left:12px;padding-right:0">หลังปีที่</span><input data-k="after" inputmode="numeric"></div>' +
+    '<div class="field"><input data-k="rate" inputmode="decimal" placeholder="ดอกเบี้ย"><span>%</span></div><button class="x" aria-label="ลบ">×</button>';
+  const [ai, ri] = d.querySelectorAll('input'); ai.value = after; ri.value = rate;
+  [ai, ri].forEach(i => i.addEventListener('input', () => { computeMy(); scheduleSave(); }));
+  d.querySelector('.x').onclick = () => { if(contractLocked) return; d.remove(); computeMy(); scheduleSave(); };
+  $('rateSteps').appendChild(d);
+  if(typeof applyLockUI === 'function') applyLockUI();
+}
+function rawRateSteps(){ return [...document.querySelectorAll('.ratestep')].map(d => { const [a, r] = d.querySelectorAll('input'); return {after: a.value, rate: r.value}; }); }
+function getRateSteps(){ return rawRateSteps().map(x => ({after: Math.round(num(x.after)), rate: num(x.rate)})).filter(x => x.after >= 1 && String(x.rate) !== '' && x.rate >= 0).sort((a, b) => a.after - b.after); }
+$('addRateStep').onclick = () => { if(!contractLocked) addRateStep(); };
 const cPay = c => m => c.promoM ? (m <= c.promoM ? c.bankPay : c.bankPay2) : c.bankPay;
 
 function computeMy(){
@@ -765,7 +816,8 @@ function computeMy(){
     ? 'ค่างวดที่ใส่ต่ำกว่าดอกเบี้ย ผ่อนไม่หมด ลองเช็กยอดกับธนาคารอีกครั้ง'
     : 'ค่างวดตามแผน: ' + fmt(p1) + ' บาท' + (c.promoM && p2 && Math.abs(p2 - p1) > 1 ? ' ช่วงโปรฯ แล้ว ' + fmt(p2) + ' บาท' : '') +
       ' · ผ่อนหมดใน ' + dur(planRes.months) + ((c.bankPay > 0 || c.bankPay2 > 0) ? '' : ' (ระบบคำนวณให้ ถ้าธนาคารเรียกเก็บไม่ตรงนี้ ให้ใส่ยอดจริง)') +
-      (planRes.topTotal ? ' · กู้เพิ่มรวม ' + fmt(planRes.topTotal) + ' บาท (ยอดกู้รวม ' + fmt(c.loan + planRes.topTotal) + ')' : '');
+      (planRes.topTotal ? ' · กู้เพิ่มรวม ' + fmt(planRes.topTotal) + ' บาท (ยอดกู้รวม ' + fmt(c.loan + planRes.topTotal) + ')' : '') +
+      (c.steps.length ? ' · ดอกเบี้ย: ' + rateSchedText(c) : '');
 
   const st = buildState(c, planRes, payments);
   planPays = st.planPays; actual = st.actual;
@@ -861,6 +913,15 @@ function prepayEffectText(e){
   return parts.join(' · ');
 }
 
+function rateSchedText(c){
+  const segs = []; let prev = null, from = 1;
+  for(let m = 1; m <= c.N + 1; m++){
+    const r = m <= c.N ? cRate(c)(m) : null;
+    if(prev === null){ prev = r; from = m; continue; }
+    if(r !== prev){ { const y1 = Math.ceil(from / 12), y2 = Math.ceil((m - 1) / 12); segs.push('ปี ' + y1 + (y2 > y1 ? '–' + y2 : '') + ' = ' + prev + '%'); } prev = r; from = m; }
+  }
+  return segs.join(', ');
+}
 function planFor(ym){
   if(!contract || !YM.test(ym)) return null;
   const i = monthIdx(contract.start, ym);
@@ -1039,6 +1100,8 @@ function pullCurrent(){
   $('curRateMonths').value = String(inPromo ? j - k : remaining);
   $('curRAfter').value = String(inPromo ? planRes.rows[j].rate : rNow);
   const futureTop = Object.keys(planRes.tops).map(Number).some(i => i > k);
+  let jj = j; const r2 = planRes.rows[j] ? planRes.rows[j].rate : null; while(jj < planRes.rows.length && planRes.rows[jj].rate === r2) jj++;
+  const moreRates = jj < planRes.rows.length;
   const lastPlan = planPays.length ? planPays[planPays.length-1] : 0;
   const payNow = planPays[k] ?? lastPlan, payAfter = planPays[j] ?? lastPlan;
   $('curPay').value = payNow ? fmt(payNow) : '';
@@ -1052,7 +1115,7 @@ function pullCurrent(){
     return true;
   }
   $('pulledInfo').textContent = (k ? 'ดึงจากสินเชื่อของฉัน หลังงวดที่ ' + k + ' (' + thMonth(addMonths(c.start, k-1)) + ')' : 'ดึงจากสินเชื่อของฉัน (ยังไม่มีบันทึกการจ่าย เริ่มที่งวดแรก)') +
-    ' · จำลองเริ่มที่ ' + thMonth(curLabelStart) + ' แก้ตัวเลขด้านล่างได้' + (futureTop ? ' (ยังไม่รวมกู้เพิ่มที่ตั้งไว้ในอนาคต)' : '');
+    ' · จำลองเริ่มที่ ' + thMonth(curLabelStart) + ' แก้ตัวเลขด้านล่างได้' + (futureTop ? ' (ยังไม่รวมกู้เพิ่มที่ตั้งไว้ในอนาคต)' : '') + (moreRates ? ' · มีปรับดอกเบี้ยอีกหลายครั้งในสัญญา แท็บจำลองใช้แค่ 2 อัตราแรก' : '');
   return true;
 }
 function setSource(s, pull){
@@ -1189,28 +1252,60 @@ function renderSimTable(){ tableHTML(simRows, simView, $('simTh'), $('simTb'), s
 $('sTY').onclick = () => { simView = 'Y'; $('sTY').classList.add('on'); $('sTM').classList.remove('on'); renderSimTable(); };
 $('sTM').onclick = () => { simView = 'M'; $('sTM').classList.add('on'); $('sTY').classList.remove('on'); renderSimTable(); };
 
+/* ================= ผู้ทำรายการ / เหตุผล ================= */
+function auditFrom(pre, errEl){
+  const name = $(pre + 'Name').value.trim(), reason = $(pre + 'Reason').value.trim();
+  if(!name || !reason){ $(errEl).textContent = 'ใส่ชื่อผู้ทำรายการและเหตุผลก่อน'; ($(pre + (name ? 'Reason' : 'Name'))).focus(); return null; }
+  try { localStorage.setItem('fb_actor', name); } catch(e){}
+  return {actor: name.slice(0, 80), reason: reason.slice(0, 200)};
+}
+function prefillActor(pre){ try { const n = localStorage.getItem('fb_actor'); if(n && !$(pre + 'Name').value) $(pre + 'Name').value = n; } catch(e){} $(pre + 'Reason').value = ''; }
+function loanSummaryRows(){
+  if(!contract || !actual || !planRes) return [];
+  const nx = nextUpcoming(todayStr()), i = nx ? monthIdx(contract.start, nx) : 0;
+  return [
+    ['ค่างวดงวดถัดไป', nx ? fmt(planPays[i-1] || 0) + ' บาท (' + shortTh(nx) + ')' : '–'],
+    ['ดอกเบี้ยรวมทั้งสัญญา (ประมาณ)', fmt(actual.totalI) + ' บาท'],
+    ['คาดว่าผ่อนหมด', actual.done ? thMonth(addMonths(contract.start, actual.months - 1)) : 'ผ่อนไม่หมด'],
+    ['เงินต้นคงเหลือ', fmt(actual.balNow) + ' บาท']
+  ];
+}
+
 /* ================= ล็อกข้อมูลสัญญา ================= */
 let contractLocked = false;
 function applyLockUI(){
   const card = $('conCard');
   card.classList.toggle('locked', contractLocked);
   card.querySelectorAll('input').forEach(i => { if(i.id !== 'unlockPw') i.disabled = contractLocked; });
-  card.querySelectorAll('.topup .x').forEach(b => b.hidden = contractLocked);
+  card.querySelectorAll('.topup .x, .ratestep .x').forEach(b => b.hidden = contractLocked);
+  $('addRateStep').hidden = contractLocked;
   $('addTopup').hidden = contractLocked;
   if(typeof syncAfterSeg === 'function') syncAfterSeg();
   $('lockState').textContent = contractLocked ? '🔒 ล็อกแล้ว' : '✏️ กำลังแก้ไข · กดบันทึกเพื่อล็อก';
   $('lockBtn').textContent = contractLocked ? 'แก้ไขข้อมูล' : 'บันทึกและล็อก';
   $('lockBtn').className = contractLocked ? 'btn ghost' : 'btn';
+  if($('cAuditWrap')) $('cAuditWrap').hidden = contractLocked || !lockSnap;
 }
+let lockSnap = null;   // ข้อมูลสัญญาและผลกระทบตอนปลดล็อก
 $('lockBtn').onclick = () => {
   $('lockErr').textContent = '';
   if(contractLocked){ $('unlockWrap').hidden = false; $('unlockPw').value = ''; $('unlockPw').focus(); return; }
   if(!readContract()){ $('lockErr').textContent = 'กรอกยอดกู้และเดือนงวดแรกก่อนบันทึก'; return; }
+  const nowCon = JSON.stringify(collectSettings().contract);
+  if(lockSnap && lockSnap.contract !== nowCon){
+    const a = auditFrom('c', 'lockErr'); if(!a) return;
+    computeMy();
+    const after = loanSummaryRows();
+    a.impact = after.map((r, i) => [r[0], (lockSnap.impact[i] ? lockSnap.impact[i][1] : '–') + ' → ' + r[1]]).filter(r => !/^(.*) → \1$/.test(r[1]));
+    window.__contractAudit = a;
+  }
+  lockSnap = null;
   contractLocked = true; applyLockUI(); computeMy(); saveNow(); toast('บันทึกข้อมูลสัญญาและล็อกแล้ว');
 };
 async function tryUnlock(){
   if(await sha256($('unlockPw').value.trim()) !== DEL_HASH){ $('lockErr').textContent = 'รหัสผ่านไม่ถูกต้อง'; $('unlockPw').select(); return; }
-  contractLocked = false; $('unlockWrap').hidden = true; $('lockErr').textContent = ''; applyLockUI();
+  lockSnap = {contract: JSON.stringify(collectSettings().contract), impact: loanSummaryRows()};
+  contractLocked = false; $('unlockWrap').hidden = true; $('lockErr').textContent = ''; prefillActor('c'); applyLockUI();
 }
 $('unlockOk').onclick = tryUnlock;
 $('unlockPw').addEventListener('keydown', e => { if(e.key === 'Enter') tryUnlock(); });
@@ -1313,6 +1408,7 @@ function collectSettings(){
   sim.mode = mode; sim.lumps = getLumps(); sim.source = simSource;
   const con = {}; CON_IDS.forEach(id => con[id] = $(id).value);
   con.topups = rawTopups();
+  con.rateSteps = rawRateSteps();
   return {
     v: 2, sim, contract: con,
     emails: parseEmails($('emails').value), dueDay: dueDay(), remindBefore: remindBefore(), dueOverrides: getDueOv(), contractLocked, emailDefaultsAdded: true, penaltyAdd: penaltyAdd(),
@@ -1332,6 +1428,8 @@ function applySettings(s){
   if(Array.isArray(sim.lumps)){ $('lumps').innerHTML = ''; sim.lumps.forEach(l => addLump(String(Number(l.year) || ''), fmt(Number(l.amount) || 0))); }
   CON_IDS.forEach(id => { if(typeof con[id] === 'string') $(id).value = con[id]; });
   if($('cAfterPrepay').value !== 'pay') $('cAfterPrepay').value = 'term';
+  $('rateSteps').innerHTML = '';
+  if(Array.isArray(con.rateSteps)) con.rateSteps.forEach(x => { if(x && typeof x === 'object') addRateStep(String(x.after ?? ''), String(x.rate ?? '')); });
   $('topups').innerHTML = '';
   if(Array.isArray(con.topups)) con.topups.forEach(t => { if(t && typeof t === 'object') addTopup({month: YM.test(t.month || '') ? t.month : '', amount: String(t.amount ?? ''), rate: String(t.rate ?? ''), months: String(t.months ?? ''), pay: String(t.pay ?? '')}); });
   $('dueOv').innerHTML = '';
@@ -1729,11 +1827,22 @@ $('vSend').onclick = async () => {
 };
 $('vDel').onclick = async () => {
   if(!viewing) return;
-  if(!delArmed){ delArmed = true; $('vPwWrap').hidden = false; $('vPw').focus(); $('vDel').textContent = 'ยืนยันการลบ'; return; }
+  if(!delArmed){ delArmed = true; $('vPwWrap').hidden = false; prefillActor('v'); $('vReason').focus(); $('vDel').textContent = 'ยืนยันการลบ'; return; }
+  const a = auditFrom('v', 'vErr'); if(!a) return;
   if(await sha256($('vPw').value.trim()) !== DEL_HASH){ $('vErr').textContent = 'รหัสผ่านไม่ถูกต้อง'; $('vPw').select(); return; }
   const p = viewing; $('vDel').disabled = true;
   try {
-    await payCol.doc(p.id).delete();
+    // ผลหลังลบ (คำนวณก่อนส่ง เพื่อใส่ในอีเมล)
+    const keep = payments; payments = payments.filter(x => x.id !== p.id); computeMy();
+    const q = clearingQuote(todayStr()), plan = planFor(p.month);
+    const mk = payments.filter(x => x.month === p.month && isInst(x)).reduce((s2, x) => s2 + (+x.amount || 0), 0);
+    a.after = [];
+    if(plan && plan.pay && isInst(p)) a.after.push(['งวด ' + shortTh(p.month), mk >= plan.pay - 1 ? 'ยังครบ' : mk > 0 ? 'จ่ายแล้ว ' + fmt(mk) + ' จาก ' + fmt(plan.pay) : 'ยังไม่จ่าย']);
+    if(q) a.after.push(['ยอดค้างตอนนี้', q.total >= 1 ? fmt(q.total) + ' บาท' + (q.feeDue ? ' (รวมดอกเบี้ยผิดนัดประมาณ ' + fmt(q.feeDue) + ')' : '') : 'ไม่มี']);
+    if(actual) a.after.push(['เงินต้นคงเหลือ', fmt(actual.balNow) + ' บาท']);
+    a.installmentNo = plan ? plan.i : null;
+    payments = keep; computeMy();
+    await payCol.doc(p.id).delete(a);
     if(p.slipId && assets) assets.delete(p.slipId).catch(() => {});
     closeModals(); toast('ลบรายการแล้ว');
   } catch(e){ $('vErr').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; }
@@ -1900,27 +2009,86 @@ $('clrSave').onclick = async () => {
   } else toast('บันทึกการจ่าย ' + fmtB(q.total) + ' แล้ว (' + created.length + ' รายการ)');
 };
 
+/* ================= ปิดบัญชีทั้งหมด ================= */
+function payoffQuote(D, feePct){
+  if(!contract || !planRes) return null;
+  const c = contract;
+  // 1) ยอดค้างที่ครบกำหนดแล้ว (ค่างวด + ดอกเบี้ยผิดนัด)
+  const q = clearingQuote(D);
+  // 2) สมมติจ่ายยอดค้างครบในวันนั้น แล้วดูเงินต้นที่เหลือ
+  const fakes = q ? q.items.filter(x => x.shortfall >= 1).map((x, i) => ({id: '__po' + i, month: x.ym, kind: 'installment', amount: x.shortfall, date: D})) : [];
+  const st = buildState(c, planRes, payments.concat(fakes));
+  let mDue = 0; for(let i = 1; i <= planRes.rows.length; i++){ if(dueDateFor(addMonths(c.start, i - 1)) <= D) mDue = i; else break; }
+  const lastIdx = Math.max(st.actual.lastIdx, mDue);
+  const principal = st.actual.paidOffAt ? 0 : (st.actual.rows[lastIdx - 1] ? st.actual.rows[lastIdx - 1].bal : c.loan);
+  // 3) ดอกเบี้ยคิดรายวัน ตั้งแต่วันครบกำหนดงวดล่าสุดถึงวันปิด
+  const refDue = lastIdx >= 1 ? dueDateFor(addMonths(c.start, lastIdx - 1)) : c.start + '-01';
+  const rate = (planRes.rows[lastIdx] ? planRes.rows[lastIdx].rate : (planRes.rows[planRes.rows.length - 1] || {rate: 0}).rate);
+  const days = refDue < D ? daysBetween(refDue, D) : 0;
+  const accrued = principal * rate / 100 * days / 365;
+  const fee = principal * (feePct || 0) / 100;
+  const overdue = q ? Math.round(q.instTotal) + q.feeDue : 0;
+  const total = overdue + principal + accrued + fee;
+  // 4) ถ้าผ่อนต่อตามแผน จะจ่ายดอกเบี้ยอีกเท่าไร
+  const futureInt = st.actual.rows.filter(r => r.m > lastIdx).reduce((a, r) => a + r.interest, 0);
+  const futurePays = st.actual.rows.filter(r => r.m > lastIdx).reduce((a, r) => a + r.pay, 0);
+  return {q, principal, accrued, days, rate, refDue, fee, overdue, total, futureInt, futurePays, saved: futureInt - accrued - fee,
+    endIfContinue: st.actual.done ? addMonths(c.start, st.actual.months - 1) : null, remainingInst: Math.max(st.actual.months - lastIdx, 0)};
+}
+function renderPayoff(){
+  const D = $('poDate').value || todayStr(), feePct = Math.max(num($('poFee')), 0);
+  const r = payoffQuote(D, feePct), b = $('poBody');
+  if(!r){ b.innerHTML = '<div class="empty">กรอกข้อมูลตามสัญญาก่อน</div>'; return; }
+  if(r.principal < 1 && r.overdue < 1){ b.innerHTML = '<div class="empty">ตามที่บันทึกไว้ ผ่อนหมดแล้ว 🎉</div>'; return; }
+  const f2 = n => n.toLocaleString('th-TH', {maximumFractionDigits: 2, minimumFractionDigits: 2});
+  let h = '<table>';
+  if(r.overdue >= 1) h += '<tr><td>ยอดค้างที่ครบกำหนดแล้ว<div class="hint">ค่างวด ' + fmt(r.q.instTotal) + ' + ดอกเบี้ยผิดนัด ' + fmt(r.q.feeDue) + '</div></td><td style="text-align:right">' + f2(r.overdue) + '</td></tr>';
+  h += '<tr><td>เงินต้นคงเหลือ</td><td style="text-align:right">' + f2(r.principal) + '</td></tr>';
+  h += '<tr><td>ดอกเบี้ยถึงวันปิด<div class="hint">' + r.days + ' วัน (ตั้งแต่ ' + esc(thDate(r.refDue)) + ') อัตรา ' + r.rate + '% ต่อปี คิดรายวัน</div></td><td style="text-align:right">' + f2(r.accrued) + '</td></tr>';
+  if(r.fee >= 0.005) h += '<tr><td>ค่าธรรมเนียมปิดก่อนกำหนด<div class="hint">' + esc(String(feePct)) + '% ของเงินต้น</div></td><td style="text-align:right">' + f2(r.fee) + '</td></tr>';
+  h += '<tr class="tot"><td>ยอดปิดบัญชี</td><td style="text-align:right">' + f2(r.total) + ' ฿</td></tr></table>';
+  h += '<div class="proj" style="margin-top:12px">ถ้าผ่อนต่อตามแผน จะจ่ายอีก <b>' + fmtB(r.futurePays) + '</b> (' + r.remainingInst + ' งวด' + (r.endIfContinue ? ' ถึง ' + esc(thMonth(r.endIfContinue)) : '') + ') ในนั้นเป็นดอกเบี้ย ' + fmtB(r.futureInt) +
+       '<div style="margin-top:6px">ปิดบัญชีวันที่ ' + esc(thDate(D)) + ' <b>ประหยัดดอกเบี้ยประมาณ ' + fmtB(Math.max(r.saved, 0)) + '</b></div></div>';
+  h += '<div class="hint" style="margin-top:8px">ตัวเลขประมาณการ ยอดปิดบัญชีจริงให้ขอใบแจ้งยอดไถ่ถอนจากธนาคาร (ธนาคารคิดดอกเบี้ยรายวันถึงวันที่เงินเข้า)</div>';
+  b.innerHTML = h;
+}
+$('openPayoff').onclick = () => { $('poDate').value = todayStr(); renderPayoff(); $('payoffModal').classList.add('show'); };
+['poDate','poFee'].forEach(id => { $(id).addEventListener('input', renderPayoff); $(id).addEventListener('change', renderPayoff); });
+
 /* ================= รีเซ็ต ================= */
 $('resetBtn').onclick = () => { $('resetWrap').hidden = false; $('resetPw').value = ''; $('resetErr').textContent = ''; $('resetPw').focus(); };
 $('resetCancel').onclick = () => { $('resetWrap').hidden = true; };
 $('resetPw').addEventListener('keydown', e => { if(e.key === 'Enter') $('resetOk').click(); });
 $('resetOk').onclick = async () => {
   if(!payCol){ $('resetErr').textContent = 'ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้'; return; }
+  const audit = auditFrom('r', 'resetErr'); if(!audit) return;
   if(await sha256($('resetPw').value.trim()) !== DEL_HASH){ $('resetErr').textContent = 'รหัสผ่านไม่ถูกต้อง'; $('resetPw').select(); return; }
   const btn = $('resetOk'); btn.disabled = true; btn.textContent = 'กำลังรีเซ็ต…';
   try {
-    // 1) เก็บสำเนาไว้ในประวัติ (สลิปยังอยู่ อ้างอิงด้วย slipId)
     const snapshot = {resetAt: Date.now(), settings: collectSettings(), payments: payments.map(p => ({...p}))};
-    await homeRef.collection('archive').doc('r' + snapshot.resetAt).set(snapshot);
-    // 2) ลบรายการจ่าย (ไม่ลบไฟล์สลิป)
-    for(const p of payments.slice()){ await payCol.doc(p.id).delete(); }
-    // 3) ล้างข้อมูลสัญญา
+    const months = payments.map(p => p.month).sort(), tot = payments.reduce((s2, p) => s2 + (+p.amount || 0), 0);
+    const inst = payments.filter(isInst).reduce((s2, p) => s2 + (+p.amount || 0), 0), pre = payments.filter(p => p.kind === 'prepay').reduce((s2, p) => s2 + (+p.amount || 0), 0);
+    const summary = [];
+    if(contract) summary.push(['ยอดกู้', fmt(contract.loan) + ' บาท · ' + contract.years + ' ปี · เริ่ม ' + shortTh(contract.start)]);
+    if(contract) summary.push(['ดอกเบี้ย', rateSchedText(contract) || '–']);
+    summary.push(['บันทึกการจ่าย', payments.length + ' รายการ' + (months.length ? ' (' + shortTh(months[0]) + ' – ' + shortTh(months[months.length-1]) + ')' : '')]);
+    summary.push(['จ่ายไปแล้วรวม', fmt(tot) + ' บาท (ค่างวด ' + fmt(inst) + ' · โปะ ' + fmt(pre) + ')']);
+    if(actual) summary.push(['เงินต้นคงเหลือ', fmt(actual.balNow) + ' บาท']);
+    summary.push(['สลิป', payments.filter(p => p.slipId).length + ' ไฟล์ ยังอยู่ใน Google Drive ไม่ถูกลบ']);
     CON_IDS.forEach(id => $(id).value = '');
-    $('cStart').value = nowYM(); $('cYears').value = '30'; $('cPromoYears').value = '0';
-    $('topups').innerHTML = ''; $('dueOv').innerHTML = '';
-    contractLocked = false; applyLockUI();
+    $('cStart').value = nowYM(); $('cYears').value = '30'; $('cPromoYears').value = '0'; $('cAfterPrepay').value = 'term';
+    $('topups').innerHTML = ''; $('dueOv').innerHTML = ''; $('rateSteps').innerHTML = '';
+    contractLocked = false; lockSnap = null; applyLockUI();
     openMonths = new Set();
-    computeMy(); updateNotifyUI(); saveNow(); loadArchive();
+    computeMy();
+    const newSettings = collectSettings();
+    if(window.fbReset){ await window.fbReset({snapshot, settings: newSettings, summary, audit}); lastSaved = JSON.stringify(newSettings); }
+    else {
+      await homeRef.collection('archive').doc('r' + snapshot.resetAt).set(snapshot);
+      for(const p of snapshot.payments){ await payCol.doc(p.id).delete(); }
+      saveNow();
+    }
+    updateNotifyUI(); loadArchive();
     $('resetWrap').hidden = true;
     toast('รีเซ็ตแล้ว เริ่มกรอกข้อมูลตามสัญญาใหม่ได้เลย (สลิปเดิมยังเก็บไว้)', 6000);
   } catch(e){ $('resetErr').textContent = 'รีเซ็ตไม่สำเร็จ ลองอีกครั้ง'; }
